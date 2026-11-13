@@ -1,0 +1,47 @@
+{% load static %}
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSWAD</title>
+  <link rel="icon" href="{% static 'img/logo.png' %}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css">
+  <link rel="stylesheet" href="{% static 'css/sswad.css' %}">
+</head>
+<body>
+
+<header class="topbar">
+  <nav class="container">
+    <ul>
+      <li>
+        <a href="{% url 'home' %}" class="brand">
+          <img src="{% static 'img/logo.png' %}" alt="SSWAD logo">
+          <span>SSWAD</span>
+        </a>
+      </li>
+    </ul>
+
+    {% if user.is_authenticated %}
+    <ul>
+      <li>
+        <form method="post" action="{% url 'logout' %}" class="logout">
+          {% csrf_token %}
+          <button type="submit">Log out</button>
+        </form>
+      </li>
+    </ul>
+    {% endif %}
+  </nav>
+</header>
+
+<main class="container">
+  {% for m in messages %}
+    <p class="msg {{ m.tags }}">{{ m }}</p>
+  {% endfor %}
+
+  {% block content %}{% endblock %}
+</main>
+
+</body>
+</html>

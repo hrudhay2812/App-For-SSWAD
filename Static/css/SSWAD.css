@@ -1,0 +1,105 @@
+:root {
+  --navy: #0b2545;
+  --blue: #1565c0;
+  --blue-dark: #0d47a1;
+  --green: #2e7d32;
+  --red: #c62828;
+  --grey: #d0d5dd;
+
+  --pico-primary: #1565c0;
+  --pico-primary-background: #1565c0;
+  --pico-primary-hover-background: #0d47a1;
+  --pico-border-radius: 0.5rem;
+}
+
+body {
+  background: #ffffff;
+  color: #000000;
+}
+
+.topbar {
+  background: var(--navy);
+  margin-bottom: 1.5rem;
+}
+
+.topbar nav a {
+  color: #ffffff;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: bold;
+  font-size: 1.3rem;
+}
+
+.brand img {
+  height: 40px;
+  width: 40px;
+}
+
+.topbar .logout {
+  margin: 0;
+}
+
+button,
+button[type="submit"],
+[role="button"],
+input[type="submit"] {
+  background: var(--blue);
+  border: 1px solid var(--blue);
+  color: #ffffff;
+  border-radius: 0.5rem;
+  width: auto;
+  padding: 0.4rem 1rem;
+  margin-bottom: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  display: inline-block;
+}
+
+button:hover,
+[role="button"]:hover {
+  background: var(--blue-dark);
+  border-color: var(--blue-dark);
+}
+
+form {
+  margin-bottom: 0;
+}
+
+.msg {
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.msg.error,
+.red-errors .errorlist {
+  color: var(--red);
+}
+
+.msg.error {
+  background: #fdecea;
+}
+
+.msg.ok {
+  background: #e8f5e9;
+  color: var(--green);
+}
+
+.errorlist {
+  color: var(--red);
+  list-style: none;
+  padding-left: 0;
+}
+
+.narrow {
+  max-width: 420px;
+}
+
+.big-logo {
+  width: 90px;
+  display: block;
+  margin-bottom: 1rem;
+}
