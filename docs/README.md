@@ -4,7 +4,7 @@
 As a **customer**, I want to **fill my cart, place my monthly order and change it until ordering closes**, so I **get exactly what my household needs on the 3rd**.
 
 **Acceptance criteria**
-- From the 1st until 11:59 PM on the 25th (the 23rd in February), I should be able to add items with ADD and change amounts with − and +, in both the shop and the cart.
+- From the 1st until 11:59 PM on the 25th (the 23rd in February), I should be able to add items with ADD and change amounts with - and +, in both the shop and the cart.
 - When I place my order, my cart should empty and the order should show up on My orders. If I add anything after that, it goes into a new cart.
 - I should be able to use Modify on My orders to change amounts until ordering closes. After that, the server should reject any changes.
 - Until 12:00 PM the day after ordering closes, I should be able to cancel the whole order or any single item and get all my money back. After that, I can only cancel items marked cancellable, and SSWAD keeps the delivery cost and 10% of the profit out of the refund.
@@ -15,7 +15,7 @@ As the **owner**, I want to **enter the warehouse address, fuel price and agent 
 
 **Acceptance criteria**
 - Each item should show its delivery cost per unit, my profit per unit and the customer price.
-- The customer price should be the store price minus half of (store price − wholesale price − delivery cost). The other half is my profit.
+- The customer price should be the store price minus half of (store price - wholesale price - delivery cost). The other half is my profit.
 - The van route should be a round trip by road from the warehouse to every customer and back.
 - If an item has no margin, it should show in red and customers shouldn't see it.
 - Prices should update as soon as I save a change.
@@ -58,13 +58,13 @@ As a **wholesaler**, I want to **enter how many units of each item I can supply*
 As a **dishonest customer**, I want to **change the item price in my request**, so I **pay less than the real price**.
 
 **Mitigation criteria**
-- The server should ignore any price the browser sends and always use its own.
+- The server will ignore any price the browser sends and always use the price in the database.
 
 ### 2. Opening a neighbor's order
 As a **nosy customer**, I want to **change the order number in the address bar**, so I can **see, change or cancel a neighbor's order**.
 
 **Mitigation criteria**
-- When SSWAD looks up an order, it should only search the logged-in customer's own orders.
+- When SSWAD looks up an order, it should only search the logged in customer's own orders.
 - Someone else's order should return a 404, exactly like an order that doesn't exist.
 
 ### 3. Lowering prices in the Admin

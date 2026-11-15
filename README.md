@@ -1,62 +1,48 @@
 # SSWAD
 
-SSWAD turns your apartment building or street into one bulk shopper. From the 1st to the 25th, residents fill a cart with rice, flour, oil, soap and other basics that keep. The owner buys everything in bulk from a wholesaler, and one van brings every order to your door on the 3rd. After each item pays its own share of fuel and labor, the bulk saving is split in half: one half comes off your price, the other half keeps SSWAD running.
+SSWAD is a grocery app I'm building for CYBR8470 Secure Web App Development. People in the same building place one monthly order for their basics. The owner buys it all in bulk from a wholesaler, and everything gets delivered at the start of the month. Customers get discounts as theay are buying in bulk.
 
-## What SSWAD does
+## Current status
 
-- Customers see the store price, the SSWAD price and the saving on every item. They fill a cart, place the order, and change or cancel it until ordering closes.
-- The owner enters the warehouse address and the monthly fuel and pay costs. Every item's delivery cost, customer price and profit update the moment the owner saves.
-- The wholesaler enters stock. The loading agent gets one van list, last stop first. The driver marks each door Delivered or Not delivered.
-- A scheduler closes ordering on time and marks placed orders as paid.
+What works so far:
+- A sign-up page. Every new account gets the customer role.
+- Login and logout, using Django's built-in auth views.
+- A `Profile` model that stores each user's role.
 
-## Built with (Planned*)
+The shop, cart, orders, owner pages and staff pages aren't built yet. After you log in, the app tries to send you to your role's page. That page doesn't exist yet, so for now you'll end up on an error page.
 
-### Language 
-- Server: Python 3.11
-- Pages: HTML, CSS and JavaScript
+## Planned
 
-### Framework
-- Django/ Ember
+Next up are the shop and cart, the monthly ordering window, the price formula, the owner dashboard, wholesaler stock, the load and delivery lists, a scheduler for the monthly jobs, address lookup, and Docker with PostgreSQL. The user and misuser stories are in [docs/README.md](docs/README.md).
 
-### Database
-- PostgreSQL
+## Built with
 
-### Maps
-- OpenStreetMap Nominatim (through geopy): address lookup
-
-### Payments
-- Stripe
-
+- Python 
+- Django 
+- Pico.css
 
 ## Installation
+
+These commands are for Windows:
 
 ```bash
 git clone https://github.com/hrudhay2812/App-For-SSWAD.git
 cd App-For-SSWAD
-Copy-Item .env.example .env
-docker compose up --build
+py -m venv venv
+venv\Scripts\activate
+pip install "Django>=5.2,<5.3"
+python manage.py migrate
+python manage.py createsuperuser
 ```
 
 ## Getting started
 
-Open http://localhost:8000 and log in with a demo account. Every demo password is `root`.
+Start the server:
 
-| Username | Role |
-|---|---|
-| customer, customer2 | Customer |
-| admin | Owner |
-| wholesaler | Wholesaler |
-| loader | Loading agent |
-| driver | Delivery agent |
+```bash
+python manage.py runserver
+```
 
-## License
-
-The MIT License (MIT)
-
-Copyright (c) 2026 hrudhay2812
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Then:
+- Sign up at http://localhost:8000/signup/
+- Log in at http://localhost:8000/login/
