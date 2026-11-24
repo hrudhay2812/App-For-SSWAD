@@ -30,7 +30,8 @@ git clone https://github.com/hrudhay2812/App-For-SSWAD.git
 cd App-For-SSWAD
 py -m venv venv
 venv\Scripts\activate
-pip install "Django>=5.2,<5.3"
+pip install -r requirements.txt
+Copy-Item .env.example .env
 python manage.py migrate
 python manage.py createsuperuser
 ```
