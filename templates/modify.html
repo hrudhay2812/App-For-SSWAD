@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Modify order {{ order.id }}</h2>
+
+<table>
+  <thead>
+    <tr><th>Item</th><th>Price</th><th>Amount</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.line.item.name }} <small>({{ r.line.item.unit }})</small></td>
+      <td>${{ r.line.price }}</td>
+      <td>
+        {% if can_change %}
+        <div class="stepper">
+          <form method="post" class="keep">
+            {% csrf_token %}
+            <input type="hidden" name="line" value="{{ r.line.id }}">
+            <input type="hidden" name="qty" value="{{ r.line.qty|add:'-1' }}">
+            <button type="submit">&minus;</button>
+          </form>
+          <span>{{ r.line.qty }}</span>
+          <form method="post" class="keep">
+            {% csrf_token %}
+            <input type="hidden" name="line" value="{{ r.line.id }}">
+            <input type="hidden" name="qty" value="{{ r.line.qty|add:'1' }}">
+            <button type="submit">+</button>
+          </form>
+        </div>
+        {% else %}
+          {{ r.line.qty }}
+        {% endif %}
+      </td>
+      <td>
+        {% if r.can_remove %}
+        <form method="post" class="ask">
+          {% csrf_token %}
+          <input type="hidden" name="line" value="{{ r.line.id }}">
+          <input type="hidden" name="remove" value="1">
+          <button type="submit" class="icon" aria-label="Remove">&#128465;</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<a href="{% url 'my_orders' %}" role="button">Back to My orders</a>
+{% endblock %}

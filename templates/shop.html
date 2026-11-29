@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{% if month is None %}
+  <h2>Shop</h2>
+  <p>Ordering opens on the 1st of the month.</p>
+{% else %}
+  <h2>Shop for {{ month }}</h2>
+  {% if open %}
+    <p>Order until {{ closes|date:"M j, g:i A" }}. Delivery on {{ delivery|date:"M j" }}.</p>
+  {% else %}
+    <p class="msg error">Ordering for {{ month }} is closed.</p>
+  {% endif %}
+
+  <div class="tiles">
+    {% for t in tiles %}
+    <div class="tile">
+      <img src="{% static 'img/items/' %}{{ t.item.picture }}" alt="{{ t.item.name }}">
+      <div class="name">{{ t.item.name }}</div>
+      <div class="unit">{{ t.item.unit }}</div>
+      <div class="prices">
+        <span class="old">${{ t.item.store_price }}</span>
+        <span class="new">${{ t.price }}</span>
+      </div>
+      <div class="save">Save ${{ t.saving }}</div>
+
+      {% if open %}
+        {% if t.qty == 0 %}
+          <form method="post" class="keep">
+            {% csrf_token %}
+            <input type="hidden" name="item" value="{{ t.item.id }}">
+            <input type="hidden" name="qty" value="1">
+            <button type="submit" class="add">ADD</button>
+          </form>
+        {% else %}
+          <div class="stepper">
+            <form method="post" class="keep">
+              {% csrf_token %}
+              <input type="hidden" name="item" value="{{ t.item.id }}">
+              <input type="hidden" name="qty" value="{{ t.qty|add:'-1' }}">
+              <button type="submit">&minus;</button>
+            </form>
+            <span>{{ t.qty }}</span>
+            <form method="post" class="keep">
+              {% csrf_token %}
+              <input type="hidden" name="item" value="{{ t.item.id }}">
+              <input type="hidden" name="qty" value="{{ t.qty|add:'1' }}">
+              <button type="submit">+</button>
+            </form>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if cart_count > 0 %}
+    <div class="cartbar">
+      <span>&#128722; {{ cart_count }} in cart</span>
+      <a href="{% url 'cart' %}" role="button">View cart</a>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

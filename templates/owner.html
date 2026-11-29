@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Owner dashboard</h2>
+
+{% if month is None %}
+  <p>Ordering opens on the 1st of the month.</p>
+{% else %}
+  <p>{{ month }}. Stage: {{ stage }}. Van route: {{ miles }} miles.</p>
+
+  <div class="grid">
+    <article>
+      <h4>Warehouse</h4>
+      {% if depot %}
+        <p>{{ depot.address }}</p>
+      {% else %}
+        <p class="msg error">No warehouse yet.</p>
+      {% endif %}
+      <form method="post" class="red-errors">
+        {% csrf_token %}
+        <input type="hidden" name="which" value="warehouse">
+        {{ warehouse_form.as_p }}
+        <button type="submit">Save warehouse</button>
+      </form>
+    </article>
+
+    <article>
+      <h4>Monthly costs</h4>
+      <form method="post" class="red-errors">
+        {% csrf_token %}
+        <input type="hidden" name="which" value="costs">
+        {{ cost_form.as_p }}
+        <button type="submit">Save costs</button>
+      </form>
+    </article>
+  </div>
+
+  <h3>Items</h3>
+  <div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Item</th><th>Store</th><th>Wholesale</th><th>Delivery cost</th>
+        <th>Customer price</th><th>Profit</th><th>Ordered</th><th>To buy</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr {% if not r.ok %}class="no-margin"{% endif %}>
+        <td>{{ r.item.name }} <small>({{ r.item.unit }})</small></td>
+        <td>${{ r.item.store_price }}</td>
+        <td>${{ r.item.wholesale_price }}</td>
+        <td>${{ r.cost }}</td>
+        <td>${{ r.price }}</td>
+        <td>${{ r.profit }}</td>
+        <td>{{ r.units }}</td>
+        <td>{{ r.to_buy }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><small>Red rows have no margin. Customers do not see them.</small></p>
+{% endif %}
+{% endblock %}

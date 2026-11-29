@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Your address</h2>
+
+{% if profile.address %}
+  <article>
+    <p>{{ profile.address }}</p>
+    {% if profile.miles is not None %}
+      <p>{{ profile.miles }} road miles from the warehouse.</p>
+    {% endif %}
+  </article>
+{% endif %}
+
+<form method="post" class="red-errors narrow">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Save address</button>
+</form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Wholesaler stock</h2>
+{% if month %}<p>{{ month }}</p>{% endif %}
+
+<form method="post" class="red-errors">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  <table>
+    <thead>
+      <tr><th>Item</th><th>Owner needs</th><th>Units you have</th></tr>
+    </thead>
+    <tbody>
+    {% for form in formset %}
+      <tr>
+        <td>{{ form.instance.name }} <small>({{ form.instance.unit }})</small>{{ form.id }}</td>
+        <td>{{ form.needed }}</td>
+        <td>{{ form.wholesaler_stock }}{{ form.wholesaler_stock.errors }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <button type="submit">Save stock</button>
+</form>
+{% endblock %}

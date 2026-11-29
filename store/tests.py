@@ -245,3 +245,164 @@ class JobTests(TestCase):
             run_jobs()
         order.refresh_from_db()
         self.assertTrue(order.paid)
+
+# ---------- customer pages (Wednesday) ----------
+
+class CustomerPageTests(TestCase):
+    def setUp(self):
+        self.month = make_month()
+        self.month.save()
+        self.rice = make_item(depot_stock=10, wholesaler_stock=10)
+        self.rice.save()
+        self.water = make_item(name="Water", store_price=D("5.00"), wholesale_price=D("4.90"))
+        self.water.save()
+        self.user = User.objects.create_user(username="cust", password=PASSWORD)
+        Profile.objects.create(user=self.user, role="customer", address="6001 Dodge St, Omaha, 68182", miles=D("1.6"))
+        self.client.force_login(self.user)
+        patcher = mock.patch("store.dates.now", return_value=ORDERING)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_shop_shows_sswad_price_and_hides_no_margin_items(self):
+        response = self.client.get("/shop/")
+        price = all_prices(self.month)[self.rice.id]["price"]
+        self.assertContains(response, f"${price}")
+        self.assertNotContains(response, "Water")
+
+    def test_price_sent_by_the_browser_is_ignored(self):
+        self.client.post("/shop/", {"item": self.rice.id, "qty": 2, "price": "0.01"})
+        line = OrderLine.objects.get(item=self.rice)
+        self.assertEqual(line.price, all_prices(self.month)[self.rice.id]["price"])
+        self.assertNotEqual(line.price, D("0.01"))
+
+    def test_asking_for_too_many_shows_only_n_left(self):
+        response = self.client.post("/shop/", {"item": self.rice.id, "qty": 25}, follow=True)
+        self.assertContains(response, "Only 20 left this month")
+
+    def test_non_number_quantity_is_refused(self):
+        response = self.client.post("/shop/", {"item": self.rice.id, "qty": "abc"}, follow=True)
+        self.assertContains(response, "Enter a whole number.")
+        self.assertFalse(OrderLine.objects.exists())
+
+    def test_place_order_moves_cart_to_my_orders(self):
+        self.client.post("/shop/", {"item": self.rice.id, "qty": 1})
+        response = self.client.post("/checkout/", follow=True)
+        self.assertContains(response, "Order placed")
+        self.assertEqual(Order.objects.get(customer=self.user).status, "placed")
+
+    def test_cannot_open_someone_elses_order(self):
+        other = User.objects.create_user(username="other", password=PASSWORD)
+        theirs = Order.objects.create(customer=other, month=self.month, status="placed")
+        self.assertEqual(self.client.get(f"/orders/{theirs.id}/modify/").status_code, 404)
+        self.assertEqual(self.client.post(f"/orders/{theirs.id}/cancel/").status_code, 404)
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.status, "placed")
+
+    def test_cancel_only_works_as_a_post(self):
+        order = Order.objects.create(customer=self.user, month=self.month, status="placed")
+        self.assertEqual(self.client.get(f"/orders/{order.id}/cancel/").status_code, 405)
+
+    def test_bad_zip_code_is_refused_before_any_lookup(self):
+        with mock.patch("store.maps.find") as find:
+            response = self.client.post("/address/", {"street": "1 Main St", "city": "Omaha", "zip_code": "abc"})
+        find.assert_not_called()
+        self.assertContains(response, "errorlist")
+
+
+# ---------- owner and staff pages (Thursday) ----------
+
+def make_user(username, role):
+    user = User.objects.create_user(username=username, password=PASSWORD, first_name="8470")
+    Profile.objects.create(user=user, role=role)
+    return user
+
+
+class StaffPageTests(TestCase):
+    def setUp(self):
+        self.month = make_month()
+        self.month.save()
+        self.rice = make_item(depot_stock=5, wholesaler_stock=10)
+        self.rice.save()
+        self.customer = User.objects.create_user(username="cust", password=PASSWORD, first_name="8470")
+        Profile.objects.create(user=self.customer, role="customer", address="6001 Dodge St, Omaha, 68182", miles=D("1.6"))
+        patcher = mock.patch("store.dates.now", return_value=ORDERING)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def paid_order(self, qty):
+        self.month.closed = True
+        self.month.save()
+        order = Order.objects.create(customer=self.customer, month=self.month, status="placed", paid=True,
+                                     address="6001 Dodge St, Omaha, 68182", miles=D("1.6"))
+        line = OrderLine.objects.create(order=order, item=self.rice, qty=qty, price=D("16.65"), cost=D("1.29"), profit=D("3.36"))
+        return order, line
+
+    def test_customer_gets_403_on_owner_page(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get("/owner/").status_code, 403)
+
+    def test_logged_out_user_is_sent_to_login_from_owner_page(self):
+        response = self.client.get("/owner/")
+        self.assertRedirects(response, "/login/?next=/owner/", fetch_redirect_response=False)
+
+    def test_wholesaler_cannot_open_the_shop(self):
+        self.client.force_login(make_user("whole", "wholesaler"))
+        self.assertEqual(self.client.get("/shop/").status_code, 403)
+
+    def test_owner_saving_costs_changes_prices(self):
+        self.client.force_login(make_user("boss", "owner"))
+        before = all_prices(self.month)[self.rice.id]["price"]
+        self.client.post("/owner/", {"which": "costs", "fuel_price": "3.20", "mpg": "16", "loader_pay": "40", "driver_pay": "40"})
+        self.month.refresh_from_db()
+        # higher pay means a higher delivery cost, so the customer pays more
+        self.assertGreater(all_prices(self.month)[self.rice.id]["price"], before)
+
+    def test_wholesaler_stock_must_be_a_whole_number_of_0_or_more(self):
+        self.client.force_login(make_user("whole", "wholesaler"))
+        form = {"form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1", "form-0-id": self.rice.id}
+        self.client.post("/wholesaler/", {**form, "form-0-wholesaler_stock": "-5"})
+        self.client.post("/wholesaler/", {**form, "form-0-wholesaler_stock": "2.5"})
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.wholesaler_stock, 10)
+
+        self.client.post("/wholesaler/", {**form, "form-0-wholesaler_stock": "40"})
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.wholesaler_stock, 40)
+
+    def test_ticking_a_line_lowers_depot_stock_and_unticking_puts_it_back(self):
+        _, line = self.paid_order(qty=3)
+        self.client.force_login(make_user("load", "loader"))
+        self.client.post("/load/", {"line": line.id})
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.depot_stock, 2)
+        self.client.post("/load/", {"line": line.id})
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.depot_stock, 5)
+
+    def test_cannot_tick_more_than_the_depot_has(self):
+        _, line = self.paid_order(qty=8)
+        self.client.force_login(make_user("load", "loader"))
+        response = self.client.post("/load/", {"line": line.id}, follow=True)
+        self.assertContains(response, "Only 5")
+        line.refresh_from_db()
+        self.rice.refresh_from_db()
+        self.assertFalse(line.loaded)
+        self.assertEqual(self.rice.depot_stock, 5)
+
+    def test_load_list_shows_no_prices(self):
+        self.paid_order(qty=1)
+        self.client.force_login(make_user("load", "loader"))
+        response = self.client.get("/load/")
+        self.assertContains(response, "6001 Dodge St")
+        self.assertNotContains(response, "16.65")
+
+    def test_driver_marks_a_stop_delivered(self):
+        order, _ = self.paid_order(qty=1)
+        self.client.force_login(make_user("drive", "driver"))
+        self.client.post("/delivery/", {"order": order.id, "result": "delivered"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, "delivered")
+
+    def test_loader_cannot_open_the_delivery_list(self):
+        self.client.force_login(make_user("load", "loader"))
+        self.assertEqual(self.client.get("/delivery/").status_code, 403)

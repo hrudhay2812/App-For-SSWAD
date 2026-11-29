@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Your cart</h2>
+
+{% if cart and cart.lines.exists %}
+  <table>
+    <thead>
+      <tr><th>Item</th><th>Price</th><th>Amount</th><th>Total</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for line in cart.lines.all %}
+      <tr>
+        <td>{{ line.item.name }} <small>({{ line.item.unit }})</small></td>
+        <td>${{ line.price }}</td>
+        <td>
+          {% if open %}
+          <div class="stepper">
+            <form method="post" class="keep">
+              {% csrf_token %}
+              <input type="hidden" name="item" value="{{ line.item.id }}">
+              <input type="hidden" name="qty" value="{{ line.qty|add:'-1' }}">
+              <button type="submit">&minus;</button>
+            </form>
+            <span>{{ line.qty }}</span>
+            <form method="post" class="keep">
+              {% csrf_token %}
+              <input type="hidden" name="item" value="{{ line.item.id }}">
+              <input type="hidden" name="qty" value="{{ line.qty|add:'1' }}">
+              <button type="submit">+</button>
+            </form>
+          </div>
+          {% else %}
+            {{ line.qty }}
+          {% endif %}
+        </td>
+        <td>${{ line.subtotal }}</td>
+        <td>
+          {% if open %}
+          <form method="post" class="keep">
+            {% csrf_token %}
+            <input type="hidden" name="item" value="{{ line.item.id }}">
+            <input type="hidden" name="qty" value="0">
+            <button type="submit" class="icon" aria-label="Remove">&#128465;</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <p class="total">Total: ${{ cart.total }}</p>
+
+  {% if open %}
+    <a href="{% url 'checkout' %}" role="button">Place order</a>
+  {% endif %}
+{% else %}
+  <p>Your cart is empty. <a href="{% url 'shop' %}">Go to the shop</a></p>
+{% endif %}
+{% endblock %}

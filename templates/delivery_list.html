@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Delivery list</h2>
+
+{% if month is None %}
+  <p>No closed month to deliver yet.</p>
+{% else %}
+  <p>{{ month }}. Nearest stop first.</p>
+
+  {% for stop in stops %}
+    <article>
+      <header>
+        Stop {{ forloop.counter }}: {{ stop.address }}, for {{ stop.customer.first_name }}
+        <span class="status">{{ stop.get_status_display }}</span>
+      </header>
+      <ul>
+        {% for line in stop.lines.all %}
+          {% if not line.cancelled %}
+            <li>{{ line.qty }} x {{ line.item.name }}</li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+      <div class="row-buttons">
+        <form method="post" class="keep">
+          {% csrf_token %}
+          <input type="hidden" name="order" value="{{ stop.id }}">
+          <input type="hidden" name="result" value="delivered">
+          <button type="submit">Delivered</button>
+        </form>
+        <form method="post" class="keep">
+          {% csrf_token %}
+          <input type="hidden" name="order" value="{{ stop.id }}">
+          <input type="hidden" name="result" value="not_delivered">
+          <button type="submit">Not delivered</button>
+        </form>
+      </div>
+    </article>
+  {% empty %}
+    <p>No paid orders to deliver.</p>
+  {% endfor %}
+{% endif %}
+{% endblock %}

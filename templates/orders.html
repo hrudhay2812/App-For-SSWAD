@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>My orders</h2>
+
+{% for r in rows %}
+  <article>
+    <header>
+      Order {{ r.order.id }} for {{ r.order.month }}
+      <span class="status">{{ r.order.get_status_display }}</span>
+    </header>
+
+    <ul>
+      {% for line in r.order.lines.all %}
+        {% if not line.cancelled %}
+          <li>{{ line.qty }} x {{ line.item.name }}, ${{ line.price }} each</li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+
+    <p class="total">Total: ${{ r.order.total }}</p>
+
+    <div class="row-buttons">
+      {% if r.can_cancel %}
+        <form method="post" action="{% url 'cancel_order' r.order.id %}" class="ask">
+          {% csrf_token %}
+          <button type="submit">Cancel</button>
+        </form>
+      {% endif %}
+      {% if r.can_modify %}
+        <a href="{% url 'modify_order' r.order.id %}" role="button">Modify</a>
+      {% endif %}
+    </div>
+  </article>
+{% empty %}
+  <p>No orders yet. <a href="{% url 'shop' %}">Go to the shop</a></p>
+{% endfor %}
+{% endblock %}

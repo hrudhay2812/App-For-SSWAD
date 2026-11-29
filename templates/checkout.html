@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Checkout</h2>
+
+<article>
+  <h4>Delivery address</h4>
+  {% if profile.address %}
+    <p>{{ profile.address }}</p>
+  {% else %}
+    <p class="msg error">You have no saved address. <a href="{% url 'address' %}">Add your address</a></p>
+  {% endif %}
+</article>
+
+<p class="total">Total: ${{ cart.total }}</p>
+
+<form method="post">
+  {% csrf_token %}
+  <button type="submit">Place order</button>
+</form>
+{% endblock %}

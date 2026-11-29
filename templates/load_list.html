@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Load list</h2>
+
+{% if month is None %}
+  <p>No closed month to load yet.</p>
+{% else %}
+  <p>{{ month }}. Last stop first.</p>
+
+  {% for stop in stops %}
+    <article>
+      <header>Stop {{ forloop.revcounter }}: {{ stop.address }}</header>
+      <table>
+        <tbody>
+        {% for line in stop.lines.all %}
+          {% if not line.cancelled %}
+          <tr>
+            <td>{{ line.qty }} x {{ line.item.name }} <small>({{ line.item.unit }})</small></td>
+            <td>
+              <form method="post" class="keep">
+                {% csrf_token %}
+                <input type="hidden" name="line" value="{{ line.id }}">
+                {% if line.loaded %}
+                  <button type="submit">&#10003; Loaded</button>
+                {% else %}
+                  <button type="submit">Tick as loaded</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </article>
+  {% empty %}
+    <p>No paid orders to load.</p>
+  {% endfor %}
+{% endif %}
+{% endblock %}
