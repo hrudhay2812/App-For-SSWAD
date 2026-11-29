@@ -1,7 +1,9 @@
 from decimal import Decimal
 
 
+from auditlog.registry import auditlog
 from django.contrib.auth.models import User
+from django.core.validators import MinValueValidator
 from django.db import models
 
 
@@ -30,12 +32,14 @@ class Item(models.Model):
     name = models.CharField(max_length=100)
     picture = models.CharField(max_length=100, default="box.png", help_text="File name in static/img/items")
     unit = models.CharField(max_length=50)
-    store_price = models.DecimalField(max_digits=8, decimal_places=2)
-    wholesale_price = models.DecimalField(max_digits=8, decimal_places=2)
-    weight = models.DecimalField(max_digits=6, decimal_places=2, help_text="Pounds per unit")
-    load_minutes = models.DecimalField(max_digits=5, decimal_places=2)
-    carry_minutes = models.DecimalField(max_digits=5, decimal_places=2)
-    shipping = models.DecimalField(max_digits=8, decimal_places=2, default=0, help_text="Wholesaler shipping per unit")
+    store_price = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    wholesale_price = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    weight = models.DecimalField(max_digits=6, decimal_places=2, help_text="Pounds per unit", validators=[MinValueValidator(Decimal("0"))])
+    load_minutes = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    carry_minutes = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(Decimal("0"))])
+    shipping = models.DecimalField(
+        max_digits=8, decimal_places=2, default=0, help_text="Wholesaler shipping per unit", validators=[MinValueValidator(Decimal("0"))],
+    )
     expected_qty = models.PositiveIntegerField(default=10, help_text="Expected units this month, used for the van weight")
     depot_stock = models.PositiveIntegerField(default=0)
     wholesaler_stock = models.PositiveIntegerField(default=0)
@@ -47,10 +51,19 @@ class Item(models.Model):
 
 class Month(models.Model):
     start = models.DateField(unique=True)
-    fuel_price = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("3.20"))
-    mpg = models.DecimalField("Van MPG", max_digits=5, decimal_places=2, default=Decimal("16"))
-    loader_pay = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal("18"))
-    driver_pay = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal("18"))
+    fuel_price = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("3.20"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    # MPG is divided by in the fuel share, so it has to stay above 0
+    mpg = models.DecimalField(
+        "Van MPG", max_digits=5, decimal_places=2, default=Decimal("16"), validators=[MinValueValidator(Decimal("0.1"))],
+    )
+    loader_pay = models.DecimalField(
+        max_digits=6, decimal_places=2, default=Decimal("18"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    driver_pay = models.DecimalField(
+        max_digits=6, decimal_places=2, default=Decimal("18"), validators=[MinValueValidator(Decimal("0"))],
+    )
     closed = models.BooleanField(default=False)
 
     def __str__(self):
@@ -110,3 +123,10 @@ class OrderLine(models.Model):
     @property
     def subtotal(self):
         return self.price * self.qty
+
+
+# every change to these goes into the audit log, which the admin can read but not edit or delete
+auditlog.register(Item)
+auditlog.register(Month)
+auditlog.register(Profile, include_fields=["role"])
+auditlog.register(OrderLine, include_fields=["loaded", "qty", "cancelled"])

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="narrow">
+  <h2>Account locked</h2>
+  <p class="msg error">Too many wrong passwords. This account is locked for 15 minutes.</p>
+  <p><a href="{% url 'login' %}">Back to log in</a></p>
+</article>
+{% endblock %}

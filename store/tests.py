@@ -1,8 +1,13 @@
+import os
+import subprocess
+import sys
 from datetime import date, datetime
 from decimal import Decimal
 from unittest import mock
 
 import requests
+from auditlog.models import LogEntry
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.utils import timezone
@@ -406,3 +411,75 @@ class StaffPageTests(TestCase):
     def test_loader_cannot_open_the_delivery_list(self):
         self.client.force_login(make_user("load", "loader"))
         self.assertEqual(self.client.get("/delivery/").status_code, 403)
+
+
+# ---------- security add-ons (Friday) ----------
+
+class SecurityTests(TestCase):
+    def setUp(self):
+        self.month = make_month()
+        self.month.save()
+        self.rice = make_item(depot_stock=5, wholesaler_stock=10)
+        self.rice.save()
+
+    def test_five_wrong_passwords_lock_the_account(self):
+        make_user("boss", "owner")
+        for _ in range(5):
+            self.client.post("/login/", {"username": "boss", "password": "wrong-one"})
+        response = self.client.post("/login/", {"username": "boss", "password": PASSWORD})
+        self.assertContains(response, "Account locked", status_code=429)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_password_shorter_than_10_is_refused(self):
+        self.client.post("/signup/", {
+            "username": "newbie",
+            "first_name": "Sam",
+            "password1": "Ab3$xY9!q",
+            "password2": "Ab3$xY9!q",
+        })
+        self.assertFalse(User.objects.filter(username="newbie").exists())
+
+    def test_owner_cannot_save_an_mpg_of_zero_or_less(self):
+        self.client.force_login(make_user("boss", "owner"))
+        with mock.patch("store.dates.now", return_value=ORDERING):
+            self.client.post("/owner/", {"which": "costs", "fuel_price": "3.20", "mpg": "0", "loader_pay": "18", "driver_pay": "18"})
+        self.month.refresh_from_db()
+        self.assertEqual(self.month.mpg, D("16"))
+
+    def test_item_price_change_is_written_to_the_audit_log(self):
+        self.rice.store_price = D("25.00")
+        self.rice.save()
+        entry = LogEntry.objects.get_for_object(self.rice).latest("timestamp")
+        self.assertIn("store_price", entry.changes_dict)
+
+    def test_audit_log_cannot_be_edited_or_deleted_in_the_admin(self):
+        boss = User.objects.create_superuser("boss", password=PASSWORD)
+        self.client.force_login(boss)
+        self.rice.store_price = D("25.00")
+        self.rice.save()
+        entry = LogEntry.objects.get_for_object(self.rice).latest("timestamp")
+        self.assertEqual(self.client.get(f"/admin/auditlog/logentry/{entry.id}/delete/").status_code, 403)
+        self.client.post(f"/admin/auditlog/logentry/{entry.id}/change/", {"changes": "{}"})
+        self.assertTrue(LogEntry.objects.filter(pk=entry.pk, changes=entry.changes).exists())
+
+    def test_load_tick_is_logged_with_who_did_it(self):
+        customer = User.objects.create_user(username="cust", password=PASSWORD)
+        self.month.closed = True
+        self.month.save()
+        order = Order.objects.create(customer=customer, month=self.month, status="placed", paid=True, miles=D("1.6"))
+        line = OrderLine.objects.create(order=order, item=self.rice, qty=1, price=D("16.65"), cost=D("1.29"), profit=D("3.36"))
+        loader = make_user("load", "loader")
+        self.client.force_login(loader)
+        self.client.post("/load/", {"line": line.id})
+        entry = LogEntry.objects.get_for_object(line).latest("timestamp")
+        self.assertEqual(entry.actor, loader)
+        self.assertIn("loaded", entry.changes_dict)
+
+    def test_https_and_cookie_settings_pass_djangos_deploy_check(self):
+        env = {**os.environ, "DEBUG": "0", "ALLOWED_HOSTS": "example.com",
+               "SECRET_KEY": "deploy-check-" + "x7Kq2Lm9Pz4Rt8Vw1Ny5Bc3Df6Gh0Js" * 2}
+        result = subprocess.run(
+            [sys.executable, "manage.py", "check", "--deploy", "--fail-level", "WARNING"],
+            cwd=settings.BASE_DIR, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
