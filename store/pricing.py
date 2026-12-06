@@ -37,7 +37,6 @@ def item_price(item, month, miles, total_weight):
     cost = fuel + loading + carrying + item.shipping
     margin = item.store_price - item.wholesale_price - cost
 
-    # cost stays unrounded here, rounding it first puts some prices a cent off (dal came out 5.26)
     price = to_cents(item.store_price - CUSTOMER_SHARE * margin)
     profit = price - item.wholesale_price - cost
 

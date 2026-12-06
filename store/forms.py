@@ -10,12 +10,14 @@ from .models import Item, Month, Profile
 class SignUpForm(UserCreationForm):
     class Meta:
         model = User
-        fields = ["username", "first_name"]
+        fields = ["username", "first_name", "email"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["username"].help_text = ""
         self.fields["first_name"].required = True
+        # email is needed for forgot password
+        self.fields["email"].required = True
 
     def save(self, commit=True):
         user = super().save()

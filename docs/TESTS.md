@@ -4,7 +4,7 @@ All tests are in `store/tests.py` and run with `python manage.py test`. GitHub A
 
 **Type:** ✅ positive (the normal path works), ❌ negative (bad input is refused), 🛡️ misuse (an attack from a misuser story is blocked).
 
-**Actual result:** all 50 passed locally with SQLite and inside Docker with PostgreSQL.
+**Actual result:** all 59 passed locally with SQLite and inside Docker with PostgreSQL.
 
 ## Sign-up, login and access
 
@@ -80,6 +80,20 @@ All tests are in `store/tests.py` and run with `python manage.py test`. GitHub A
 | `test_audit_log_cannot_be_edited_or_deleted_in_the_admin` | 🛡️ | Delete returns 403, entry unchanged | Pass |
 | `test_load_tick_is_logged_with_who_did_it` | 🛡️ | Log entry names the loader | Pass |
 | `test_https_and_cookie_settings_pass_djangos_deploy_check` | 🛡️ | `check --deploy` with `DEBUG=0` has no warnings | Pass |
+
+## Session, security log, rate limits and password reset
+
+| Test | Type | Expected | Actual |
+|---|---|---|---|
+| `test_idle_session_ends_after_30_minutes` | 🛡️ | Session lasts 30 minutes from the last click, then the user is sent to login | Pass |
+| `test_session_cookie_ends_when_the_browser_closes` | 🛡️ | Session cookie has no expiry date, so the browser drops it on close | Pass |
+| `test_failed_login_is_written_to_the_security_log` | 🛡️ | Failed login is logged with the username | Pass |
+| `test_wrong_role_is_written_to_the_security_log` | 🛡️ | 403 and "Access denied for cust" logged | Pass |
+| `test_sixth_signup_in_a_minute_is_blocked_and_logged` | 🛡️ | 6th sign-up gets 429 "Too many tries", only 5 users made, block logged | Pass |
+| `test_signup_needs_an_email` | ❌ | Sign-up without an email creates no user | Pass |
+| `test_password_reset_email_link_sets_a_new_password` | ✅ | Email sent, link sets the new password, the same link then says "not valid" | Pass |
+| `test_password_reset_does_not_say_which_emails_exist` | 🛡️ | Unknown email shows the same "Check your email" page, no email sent | Pass |
+| `test_sixth_reset_request_in_a_minute_is_blocked` | 🛡️ | 6th reset request gets 429 | Pass |
 
 ## Monthly jobs and map services
 

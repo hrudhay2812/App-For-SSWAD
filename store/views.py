@@ -1,15 +1,21 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django_ratelimit.decorators import ratelimit
 
 from . import dates, maps, orders
 from .context import role_of
 from .forms import AddressForm, MonthForm, SignUpForm, StockFormSet
 from .models import Item, Order, OrderLine, Profile, Warehouse
 from .pricing import all_prices, route_miles
+
+# writes to logs/security.log
+security_log = logging.getLogger("store.security")
 
 HOME_PAGES = {
     "customer": "shop",
@@ -25,6 +31,7 @@ def role_required(*roles):
     def check(user):
         if role_of(user) in roles:
             return True
+        security_log.warning(f"Access denied for {user.username} (role: {role_of(user)})")
         raise PermissionDenied
 
     def decorator(view):
@@ -41,6 +48,8 @@ def home(request):
     return redirect(page)
 
 
+# only 5 sign-ups a minute from one IP, so a bot can't make lots of accounts
+@ratelimit(key="ip", rate="5/m", method="POST", block=True)
 def signup(request):
     form = SignUpForm(request.POST or None)
     if form.is_valid():
@@ -48,6 +57,13 @@ def signup(request):
         messages.success(request, "Account created. You can log in now.")
         return redirect("login")
     return render(request, "signup.html", {"form": form})
+
+
+# shown when a rate limit is hit
+def too_many_requests(request, exception):
+    ip = request.META.get("REMOTE_ADDR")
+    security_log.warning(f"Too many requests on {request.path} from {ip}")
+    return render(request, "too_many.html", status=429)
 
 
 def update_cart_from_post(request, month):

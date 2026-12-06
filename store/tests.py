@@ -1,7 +1,8 @@
 import os
+import re
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -9,9 +10,11 @@ import requests
 from auditlog.models import LogEntry
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.core import mail
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
-
 from . import maps, orders
 from .dates import close_day, delivery_day
 from .jobs import run_jobs
@@ -46,13 +49,14 @@ FREE_CANCEL = chicago(2026, 11, 26, 9)
 LATE_CANCEL = chicago(2026, 11, 27, 15)
 
 
-# ---------- sign-up, login, access ----------
+# signup, login, access
 
 class SignUpTests(TestCase):
     def test_signup_always_makes_a_customer(self):
         self.client.post("/signup/", {
             "username": "newbie",
             "first_name": "Sam",
+            "email": "sam@sswad.test",
             "password1": PASSWORD,
             "password2": PASSWORD,
             "role": "owner",
@@ -63,6 +67,7 @@ class SignUpTests(TestCase):
         response = self.client.post("/signup/", {
             "username": "newbie",
             "first_name": "Sam",
+            "email": "sam@sswad.test",
             "password1": PASSWORD,
             "password2": "something-else-99",
         })
@@ -73,6 +78,7 @@ class SignUpTests(TestCase):
         self.client.post("/signup/", {
             "username": "newbie",
             "first_name": "Sam",
+            "email": "sam@sswad.test",
             "password1": "password123",
             "password2": "password123",
         })
@@ -105,18 +111,16 @@ class AccessTests(TestCase):
         self.assertEqual(self.client.get("/").status_code, 403)
 
 
-# ---------- prices and calendar ----------
+# prices and calendar 
 
 class PricingTests(TestCase):
     def test_worked_example(self):
-        # brief section 5: 40 route miles, 2,000 lb on the van
         rice = item_price(make_item(), make_month(), D("40"), D("2000"))
         self.assertEqual(rice["cost"], D("1.29"))
         self.assertEqual(rice["price"], D("16.65"))
         self.assertEqual(rice["profit"], D("3.36"))
 
     def test_dal_price_not_a_cent_off(self):
-        # rounding the cost to 0.51 before the price gave 5.26
         dal = make_item(name="Dal", store_price=D("6.00"), wholesale_price=D("4.00"), weight=D("2"),
                         load_minutes=D("0.5"), carry_minutes=D("0.5"), shipping=D("0.20"))
         dal = item_price(dal, make_month(), D("40"), D("2000"))
@@ -141,7 +145,7 @@ class CalendarTests(TestCase):
         self.assertEqual(delivery_day(Month(start=date(2026, 12, 1))), date(2027, 1, 3))
 
 
-# ---------- order rules ----------
+# rules
 
 class OrderRuleTests(TestCase):
     def setUp(self):
@@ -201,7 +205,7 @@ class OrderRuleTests(TestCase):
                 orders.cancel_line(line)
 
 
-# ---------- map services (faked, so tests never call the internet) ----------
+# map services (faked, so tests never call the internet)
 
 class MapTests(TestCase):
     def test_road_miles_converts_meters_and_sends_lon_lat(self):
@@ -222,7 +226,7 @@ class MapTests(TestCase):
                 maps.find("1 Nowhere St, Nowhere, 00000")
 
 
-# ---------- monthly jobs ----------
+# monthly jobs
 
 class JobTests(TestCase):
     def setUp(self):
@@ -251,7 +255,7 @@ class JobTests(TestCase):
         order.refresh_from_db()
         self.assertTrue(order.paid)
 
-# ---------- customer pages (Wednesday) ----------
+# customer pages
 
 class CustomerPageTests(TestCase):
     def setUp(self):
@@ -314,7 +318,7 @@ class CustomerPageTests(TestCase):
         self.assertContains(response, "errorlist")
 
 
-# ---------- owner and staff pages (Thursday) ----------
+# owner and staff pages
 
 def make_user(username, role):
     user = User.objects.create_user(username=username, password=PASSWORD, first_name="8470")
@@ -359,7 +363,6 @@ class StaffPageTests(TestCase):
         before = all_prices(self.month)[self.rice.id]["price"]
         self.client.post("/owner/", {"which": "costs", "fuel_price": "3.20", "mpg": "16", "loader_pay": "40", "driver_pay": "40"})
         self.month.refresh_from_db()
-        # higher pay means a higher delivery cost, so the customer pays more
         self.assertGreater(all_prices(self.month)[self.rice.id]["price"], before)
 
     def test_wholesaler_stock_must_be_a_whole_number_of_0_or_more(self):
@@ -413,7 +416,7 @@ class StaffPageTests(TestCase):
         self.assertEqual(self.client.get("/delivery/").status_code, 403)
 
 
-# ---------- security add-ons (Friday) ----------
+# security 
 
 class SecurityTests(TestCase):
     def setUp(self):
@@ -434,6 +437,7 @@ class SecurityTests(TestCase):
         self.client.post("/signup/", {
             "username": "newbie",
             "first_name": "Sam",
+            "email": "sam@sswad.test",
             "password1": "Ab3$xY9!q",
             "password2": "Ab3$xY9!q",
         })
@@ -483,3 +487,84 @@ class SecurityTests(TestCase):
             cwd=settings.BASE_DIR, env=env, capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+class ExtraSecurityTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_idle_session_ends_after_30_minutes(self):
+        self.client.force_login(make_user("cust", "customer"))
+        self.client.get("/shop/")
+        session = Session.objects.get()
+        minutes_left = (session.expire_date - timezone.now()).total_seconds() / 60
+        self.assertAlmostEqual(minutes_left, 30, delta=1)
+        # pretend 30 minutes passed without a click
+        Session.objects.update(expire_date=timezone.now() - timedelta(seconds=1))
+        response = self.client.get("/shop/")
+        self.assertRedirects(response, "/login/?next=/shop/", fetch_redirect_response=False)
+
+    def test_session_cookie_ends_when_the_browser_closes(self):
+        self.client.post("/login/", {"username": make_user("cust", "customer").username, "password": PASSWORD})
+        cookie = self.client.cookies[settings.SESSION_COOKIE_NAME]
+        self.assertEqual(cookie["max-age"], "")
+        self.assertEqual(cookie["expires"], "")
+
+    def test_failed_login_is_written_to_the_security_log(self):
+        make_user("boss", "owner")
+        with self.assertLogs("axes", level="WARNING") as logs:
+            self.client.post("/login/", {"username": "boss", "password": "wrong-one"})
+        self.assertTrue(any("boss" in line for line in logs.output))
+
+    def test_sixth_signup_in_a_minute_is_blocked_and_logged(self):
+        for n in range(5):
+            self.client.post("/signup/", {
+                "username": f"bot{n}", "first_name": "Bot", "email": f"bot{n}@sswad.test",
+                "password1": PASSWORD, "password2": PASSWORD,
+            })
+        with self.assertLogs("store.security", level="WARNING"):
+            response = self.client.post("/signup/", {
+                "username": "bot5", "first_name": "Bot", "email": "bot5@sswad.test",
+                "password1": PASSWORD, "password2": PASSWORD,
+            })
+        self.assertContains(response, "Too many tries", status_code=429)
+        self.assertEqual(User.objects.filter(username__startswith="bot").count(), 5)
+
+    def test_signup_needs_an_email(self):
+        self.client.post("/signup/", {
+            "username": "newbie", "first_name": "Sam", "password1": PASSWORD, "password2": PASSWORD,
+        })
+        self.assertFalse(User.objects.filter(username="newbie").exists())
+
+    def test_password_reset_email_link_sets_a_new_password(self):
+        user = make_user("cust", "customer")
+        user.email = "cust@sswad.test"
+        user.save()
+        response = self.client.post("/password-reset/", {"email": "cust@sswad.test"})
+        self.assertRedirects(response, "/password-reset/sent/")
+        self.assertEqual(len(mail.outbox), 1)
+        link = re.search(r"http://testserver(/reset/\S+/)", mail.outbox[0].body).group(1)
+        # Django swaps the token in the link for a hidden one and redirects to the form
+        form_page = self.client.get(link, follow=True)
+        new_password = "Green-River-Truck-42"
+        self.client.post(form_page.redirect_chain[-1][0], {"new_password1": new_password, "new_password2": new_password})
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(new_password))
+        # the same link can't be used twice
+        self.assertContains(self.client.get(link, follow=True), "not valid")
+
+    def test_password_reset_does_not_say_which_emails_exist(self):
+        response = self.client.post("/password-reset/", {"email": "nobody@sswad.test"})
+        self.assertRedirects(response, "/password-reset/sent/")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_sixth_reset_request_in_a_minute_is_blocked(self):
+        for _ in range(5):
+            self.client.post("/password-reset/", {"email": "nobody@sswad.test"})
+        response = self.client.post("/password-reset/", {"email": "nobody@sswad.test"})
+        self.assertEqual(response.status_code, 429)
+
+    def test_wrong_role_is_written_to_the_security_log(self):
+        self.client.force_login(make_user("cust", "customer"))
+        with self.assertLogs("store.security", level="WARNING") as logs:
+            self.assertEqual(self.client.get("/owner/").status_code, 403)
+        self.assertIn("Access denied for cust (role: customer)", logs.output[0])

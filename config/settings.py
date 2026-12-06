@@ -16,15 +16,12 @@ from pathlib import Path
 from django.contrib.messages import constants as message_constants
 from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# secret key and other private settings come from .env, which is never committed
 load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 
-# DEBUG=0 in .env switches on the production security settings at the bottom
 DEBUG = os.environ.get("DEBUG", "1") == "1"
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -42,6 +39,7 @@ INSTALLED_APPS = [
     'localflavor',
     'axes',
     'auditlog',
+    'django_ratelimit',
     'store',
 ]
 
@@ -54,7 +52,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'auditlog.middleware.AuditlogMiddleware',
-    # axes has to be last so it sees every failed login
+    # 403 to To many tries msg
+    'django_ratelimit.middleware.RatelimitMiddleware',
     'axes.middleware.AxesMiddleware',
 ]
 
@@ -82,7 +81,6 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Docker sets POSTGRES_DB (from .env.docker), so it uses PostgreSQL; running on the laptop uses SQLite
 if os.environ.get("POSTGRES_DB"):
     DATABASES = {
         'default': {
@@ -128,13 +126,21 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 AXES_FAILURE_LIMIT = 5
-AXES_COOLOFF_TIME = 0.25  # hours, so 15 minutes
+AXES_COOLOFF_TIME = 0.25  
 AXES_LOCKOUT_PARAMETERS = ["username"]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "locked.html"
-# misuser story 4 locks the account itself; adding ip_address would also lock every
-# user behind the same network (all demo users in Docker share one IP)
-SILENCED_SYSTEM_CHECKS = ["axes.W006"]
+# the security log shows which username and IP failed to log in (passwords are never logged)
+AXES_SENSITIVE_PARAMETERS = []
+
+# rate limits (sign-up and password reset) are counted in Django's memory cache
+RATELIMIT_VIEW = "store.views.too_many_requests"
+
+SILENCED_SYSTEM_CHECKS = [
+    "axes.W006",
+    "django_ratelimit.E003",
+    "django_ratelimit.W001",
+]
 
 
 # Internationalization
@@ -169,12 +175,47 @@ MESSAGE_TAGS = {
     message_constants.SUCCESS: "ok",
 }
 
-# session cookie is never readable from JavaScript (Django's default, kept on purpose)
 SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 30 * 60
+SESSION_SAVE_EVERY_REQUEST = True  
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# password reset, the link in the email works once and only for 1 hour
+PASSWORD_RESET_TIMEOUT = 60 * 60
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "SSWAD <no-reply@sswad.test>"
+
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "filters": {
+        "debug_only": {"()": "django.utils.log.RequireDebugTrue"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain", "filters": ["debug_only"]},
+        "security_file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOG_DIR / "security.log",
+            "maxBytes": 1_000_000,
+            "backupCount": 3,
+            "formatter": "plain",
+        },
+    },
+    "loggers": {
+        "axes": {"handlers": ["console", "security_file"], "level": "WARNING", "propagate": False},
+        "django.security": {"handlers": ["console", "security_file"], "level": "INFO", "propagate": False},
+        "django.request": {"handlers": ["console", "security_file"], "level": "ERROR", "propagate": False},
+        "store.security": {"handlers": ["console", "security_file"], "level": "INFO", "propagate": False},
+    },
+}
 
 if not DEBUG:
-    # HTTPS only: redirect plain HTTP, tell browsers to stay on HTTPS for a year,
-    # and only send the login and CSRF cookies over HTTPS
+    
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True

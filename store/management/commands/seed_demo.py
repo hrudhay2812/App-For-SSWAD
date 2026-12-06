@@ -42,6 +42,8 @@ class Command(BaseCommand):
         for username, role in DEMO_USERS:
             user, _ = User.objects.get_or_create(username=username)
             user.first_name = DEMO_FIRST_NAME
+            # fake email for forgot password (.test emails don't go anywhere)
+            user.email = f"{username}@sswad.test"
             user.set_password(DEMO_PASSWORD)
             user.is_staff = role == "owner"
             user.is_superuser = role == "owner"

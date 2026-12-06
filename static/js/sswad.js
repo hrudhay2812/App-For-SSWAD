@@ -1,4 +1,4 @@
-// Shop/cart forms do a full POST + redirect, so put the page back where it was.
+// Shop/cart forms do a full POST + redirect, so it puts the page back where it was before the click.
 document.querySelectorAll("form.keep").forEach((form) => {
   form.addEventListener("submit", () => {
     sessionStorage.setItem("scrollY", window.scrollY);

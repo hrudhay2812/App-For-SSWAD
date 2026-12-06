@@ -5,6 +5,7 @@ charset-normalizer==3.5.2
 django-auditlog==3.4.2
 django-axes==9.0.0
 django-localflavor==5.1
+django-ratelimit==4.1.0
 Django==5.2.19
 geographiclib==2.1
 geopy==2.5.0

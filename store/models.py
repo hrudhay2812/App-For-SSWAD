@@ -125,7 +125,7 @@ class OrderLine(models.Model):
         return self.price * self.qty
 
 
-# every change to these goes into the audit log, which the admin can read but not edit or delete
+# every change is recorded in the audit log
 auditlog.register(Item)
 auditlog.register(Month)
 auditlog.register(Profile, include_fields=["role"])

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="narrow">
+  <h2>Too many tries</h2>
+  <p class="msg error">Too many requests from your network. Wait a minute and try again.</p>
+  <p><a href="{% url 'login' %}">Back to log in</a></p>
+</article>
+{% endblock %}

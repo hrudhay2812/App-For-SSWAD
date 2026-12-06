@@ -32,7 +32,6 @@ def cutoff(month):
 
 
 def next_month(start):
-    # day 28 is always in the same month
     return (start.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
