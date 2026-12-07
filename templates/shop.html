@@ -6,10 +6,8 @@
   <h2>Shop</h2>
   <p>Ordering opens on the 1st of the month.</p>
 {% else %}
-  <h2>Shop for {{ month }}</h2>
-  {% if open %}
-    <p>Order until {{ closes|date:"M j, g:i A" }}. Delivery on {{ delivery|date:"M j" }}.</p>
-  {% else %}
+  <h2>Shop</h2>
+  {% if not open %}
     <p class="msg error">Ordering for {{ month }} is closed.</p>
   {% endif %}
 

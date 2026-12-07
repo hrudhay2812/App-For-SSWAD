@@ -40,7 +40,6 @@ As a **driver**, I want to **see which items go to which door**, so I can **deli
 As a **customer**, I want to **save my address and check at checkout where my order is going and which card pays for it**, so **it reaches the right door and the right card is charged**.
 
 **Acceptance criteria**
-- The Address page should find my street, city and ZIP on the map and tell me how many road miles I am from the warehouse.
 - If SSWAD can't find my address, or it has no ZIP, it shouldn't save it, and it should tell me what went wrong.
 - Checkout should show my saved address and the card that will be charged. I shouldn't be able to place an order until I've saved an address.
 
