@@ -82,24 +82,23 @@ As an **attacker**, I want to **keep guessing passwords**, so I can **get into t
 - After a few wrong passwords in a row, SSWAD should lock the account for a while.
 - New passwords should be long, and SSWAD should turn down common ones.
 
-### 5. Stealing a login on public Wi-Fi
-As an **attacker on the same café Wi-Fi**, I want to **capture a customer's login**, so I can **use their account**.
+### 5. Using a computer someone left logged in
+As **someone using a shared computer**, I want to **open SSWAD where the last customer forgot to log out**, so I can **see and change their orders**.
 
 **Mitigation criteria**
-- Every page should use an encrypted connection, so other people on the network can't read what's sent.
-- SSWAD should tell browsers to always use the encrypted connection.
-- The customer's login should only travel over the encrypted connection, and page scripts shouldn't be able to read it.
+- After 30 minutes with no user activity (clicks, form submits or page loads), SSWAD ends the session and sends the user back to the login page.
+- The login cookie is a session cookie, so it's gone once the browser closes.
+- The login cookie is set with `HttpOnly`, so scripts on the page can't read it.
 
 ### 6. Faking a payment
-As an **attacker**, I want to **send a fake "payment succeeded" message**, so I **get groceries without paying**.
+As an **attacker**, I want to **send a fake "payment succeeded" message**, so I can **get groceries without paying**.
 
 **Mitigation criteria**
-- SSWAD should only accept a payment message it can prove came from the payment provider, and should turn away the rest.
-- SSWAD should only mark an order paid once the payment is confirmed. When payments are switched off for testing, only the monthly job should mark orders paid.
+- Only two things can mark an order paid: the server's monthly job, which only does it after 12:00 PM the day after ordering closes, and the owner in the Admin. No customer page or URL can do it, so there's nowhere to send a fake message.
 
 ### 7. Ticking items without loading them
 As a **dishonest loading agent**, I want to **tick items as loaded without loading them**, so I can **hide stock I've taken**.
 
 **Mitigation criteria**
-- SSWAD should log every tick with the loader's name, the item, the amount and the order, and nobody should be able to edit or delete that log.
+- SSWAD writes a log entry every time a loader ticks an item. The entry records the loader's name, the item and the amount. Nobody can edit or delete these entries, including the owner.
 - Depot stock should drop with each tick, so the owner can compare it with a count of the shelves.
